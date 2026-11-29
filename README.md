@@ -1,4 +1,4 @@
-# Pruning and Recovering ProtoQuant: Accuracy, Training Cost, and Interpretability
+# Cached-Feature Recovery for Pruned Part-Prototype Classifiers
 
 MLR 512 course project.
 
