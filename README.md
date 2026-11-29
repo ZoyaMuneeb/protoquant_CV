@@ -1,6 +1,6 @@
 # Pruning and Recovering ProtoQuant: Accuracy, Training Cost, and Interpretability
 
-MLR 512 course project. Code for the report of the same name.
+MLR 512 course project.
 
 ProtoQuant classifies an image by matching its patches to 3,000 learned codes (prototypes). A sparse linear head then
 turns the code activations into class scores. We prune the head to K = 10 edges per class (about 0.5 % of its
