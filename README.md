@@ -246,12 +246,6 @@ Their commands and results are in [`docs/research_log.md`](docs/research_log.md)
 - **Held-out validation.** The original CUB loader selects checkpoints and prunes codes on the *test* set. With
   `PQ_CUB_PROTOCOL=strict`, the default in every script, the model trains on 5,394 images and is validated on a fixed
   600-image split. The test set (5,794 images) is read once per final model.
-- **Validation keeps the last batch.** With 600 validation images and batch 1,024, `drop_last=True` would leave no
-  validation batch.
-- **Stanford Cars.** `scripts/prepare_cars.py` converts the download to the CUB layout, and `PQ_DATASET=cars196`
-  switches every script.
-- **No SLURM or wandb.** We use plain single-GPU shell scripts in [`scripts/`](scripts/). The original `slurm/`
-  folder is kept for reference.
 
 ## Repository layout
 
