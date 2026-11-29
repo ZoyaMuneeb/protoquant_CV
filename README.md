@@ -1,13 +1,24 @@
 # Cached-Feature Recovery for Pruned Part-Prototype Classifiers
 
-MLR 512 course project.
+MLR 512 course project. **Implemented and evaluated in ProtoQuant**, the only architecture tested in this repository.
 
-ProtoQuant classifies an image by matching its patches to 3,000 learned codes (prototypes). A sparse linear head then
-turns the code activations into class scores. We prune the head to K = 10 edges per class (about 0.5 % of its
-edges) and propose **cached-feature recovery (B1-CFR)**: the surviving codes and head are retrained on backbone
-features cached once, instead of on freshly augmented images at every epoch. We compare it with a strong baseline,
-**image-based recovery (B1-IR)**, which is ProtoQuant's own post-pruning retraining run for 145 epochs. The
-comparison covers accuracy, training cost and how interpretable the recovered model stays.
+Part-prototype classifiers explain a prediction through a small set of learned visual parts. Pruning their
+prototype-to-class connections makes those explanations shorter but costs accuracy, and recovering it usually means
+retraining on augmented images, with every image passing through the backbone at every epoch. When the backbone is
+frozen during recovery, its spatial features can instead be computed once and reused.
+
+**Cached-feature recovery (B1-CFR)** applies this to post-pruning recovery. The surviving prototypes and classifier
+are retrained on spatial backbone features cached once, so the prototypes can still adapt without repeated feature
+extraction. Feature caching itself is an established technique. Our contribution is applying it to post-pruning
+prototype recovery and measuring the trade-offs in accuracy, fitting cost and interpretability. The strategy is
+potentially applicable to other part-prototype classifiers that separate a frozen feature extractor from trainable
+prototype components, but it is **implemented and evaluated here only in ProtoQuant**.
+
+In ProtoQuant, an image's patches are matched to 3,000 learned codes (prototypes), and a sparse non-negative linear
+head turns the code activations into class scores. We prune the head to K = 10 edges per class (about 0.5 % of its
+edges), then compare B1-CFR with a strong baseline, **image-based recovery (B1-IR)**: ProtoQuant's own post-pruning
+retraining, run for 145 epochs. The comparison covers accuracy, training cost and how interpretable the recovered
+model stays, on CUB-200-2011 and Stanford Cars.
 
 Built on the official ProtoQuant code ([gmum/protoquant](https://github.com/gmum/protoquant), commit `b80d7e9`;
 paper [arXiv 2602.06592](https://arxiv.org/abs/2602.06592)), which is in [`codebook_train/`](codebook_train/).
