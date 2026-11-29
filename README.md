@@ -4,8 +4,10 @@ MLR 512 course project.
 
 ProtoQuant classifies an image by matching its patches to 3,000 learned codes (prototypes). A sparse linear head then
 turns the code activations into class scores. We prune the head to K = 10 edges per class (about 0.5 % of its
-edges) and compare ways of recovering the accuracy lost, both in accuracy and training cost and in how
-interpretable the recovered model stays.
+edges) and propose **cached-feature recovery (B1-CFR)**: the surviving codes and head are retrained on backbone
+features cached once, instead of on freshly augmented images at every epoch. We compare it with a strong baseline,
+**image-based recovery (B1-IR)**, which is ProtoQuant's own post-pruning retraining run for 145 epochs. The
+comparison covers accuracy, training cost and how interpretable the recovered model stays.
 
 Built on the official ProtoQuant code ([gmum/protoquant](https://github.com/gmum/protoquant), commit `b80d7e9`;
 paper [arXiv 2602.06592](https://arxiv.org/abs/2602.06592)), which is in [`codebook_train/`](codebook_train/).
@@ -19,16 +21,16 @@ Datasets: CUB-200-2011 and Stanford Cars. Backbone: ConvNeXt-Tiny (frozen). Hard
 
 All pruned models keep K = 10 edges per class. Names in the code are given so the result files can be read.
 
-| Report name | What it is | Name in code and result files |
-|---|---|---|
-| Dense | ProtoQuant before pruning, 3,000 codes | `dense` |
-| B1 | Magnitude pruning: keep the 10 largest head weights per class (ProtoQuant's own rule), no recovery | `B1_K10` (one-shot) |
-| P1 | Activation-aware pruning: keep the 10 largest W × mean activation per class, no recovery | `P1_K10` (one-shot) |
-| Random | 10 random edges per class, no recovery | `random_K10` |
-| **B1-IR** (image recovery) | B1 mask, unused codes removed, codes + head retrained on augmented images for 145 epochs (ProtoQuant's "Pruned & Tuned" recipe, run longer) | `B2_K10 … 145 epochs`, `BUD_B1_K10_E145`, `budget/B1_K10_E145/` |
-| **B1-CFR** (cached-feature recovery) | B1 mask, unused codes removed, codes + head trained for 145 epochs on backbone features cached once | `B1+phys+rtCH_K10` |
-| B1 + cached H (ablation) | As B1-CFR but only the head is trained | `B1+phys+rtH_K10` |
-| P1 + cached CH (ablation) | As B1-CFR with the P1 mask | `P1+phys+rtCH_K10` |
+| Role | Report name | What it is | Name in code and result files |
+|---|---|---|---|
+| Reference | Dense | ProtoQuant before pruning, 3,000 codes | `dense` |
+| One-shot baseline | B1 | Magnitude pruning: keep the 10 largest head weights per class (ProtoQuant's own rule), no recovery | `B1_K10` (one-shot) |
+| One-shot baseline | P1 | Activation-aware pruning: keep the 10 largest W × mean activation per class, no recovery | `P1_K10` (one-shot) |
+| One-shot baseline | Random | 10 random edges per class, no recovery | `random_K10` |
+| **Recovery baseline** | **B1-IR** (image-based recovery) | B1 mask, unused codes removed, codes + head retrained on augmented images for 145 epochs (ProtoQuant's "Pruned & Tuned" recipe, run longer) | `B2_K10 … 145 epochs`, `BUD_B1_K10_E145`, `budget/B1_K10_E145/` |
+| **Proposed method** | **B1-CFR** (cached-feature recovery) | B1 mask, unused codes removed, codes + head trained for 145 epochs on backbone features cached once | `B1+phys+rtCH_K10` |
+| Ablation 1 | B1 + cached H | As B1-CFR but only the head is trained | `B1+phys+rtH_K10` |
+| Ablation 2 | P1 + cached CH | As B1-CFR with the P1 mask | `P1+phys+rtCH_K10` |
 
 The shared recipe is AdamW, learning rate 0.05, weight decay 5e-4, batch 1,024, a 5-epoch warm-up then a cosine
 schedule, and label smoothing 0.1. The mask is reapplied after every step, and the best epoch is chosen on a held-out
@@ -38,21 +40,23 @@ validation split. B1-IR also uses MixUp (α = 0.8) and CutMix (α = 1.0), with s
 
 Test top-1 accuracy (%), mean ± SD over seeds 40–42. CUB uses the improved backbone.
 
-| Model | CUB | Cars | Fitting time per model (CUB) |
+| Model | CUB | Cars | Fitting time per model (CUB / Cars) |
 |---|---|---|---|
-| Dense | 85.65 ± 0.14 | 88.99 ± 0.06 | – |
-| Random | 4.93 ± 0.39 | 5.25 ± 1.49 | – |
-| B1 | 77.06 ± 0.18 | 72.73 ± 0.47 | – |
-| P1 | 79.52 ± 0.16 | 75.33 ± 0.24 | – |
-| B1 + cached H | 80.46 ± 0.51 | 79.19 ± 0.60 | 8.9 s |
-| P1 + cached CH | 83.99 ± 0.27 | 86.62 ± 0.19 | 16.6 s |
-| **B1-CFR** | **84.64 ± 0.15** | **86.85 ± 0.25** | **14.4 s** |
-| **B1-IR** | **85.47 ± 0.42** | **88.49 ± 0.50** | ≈ 42.7 min |
+| Dense (reference) | 85.65 ± 0.14 | 88.99 ± 0.06 | – |
+| Random (one-shot) | 4.93 ± 0.39 | 5.25 ± 1.49 | – |
+| B1 (one-shot) | 77.06 ± 0.18 | 72.73 ± 0.47 | – |
+| P1 (one-shot) | 79.52 ± 0.16 | 75.33 ± 0.24 | – |
+| B1-IR (recovery baseline) | 85.47 ± 0.42 | 88.49 ± 0.50 | 42.7 min / 48.6 min |
+| **B1-CFR (proposed)** | **84.64 ± 0.15** | **86.85 ± 0.25** | **14.4 s / 19.9 s** |
+| B1 + cached H (ablation 1) | 80.46 ± 0.51 | 79.19 ± 0.60 | 8.9 s / 12.2 s |
+| P1 + cached CH (ablation 2) | 83.99 ± 0.27 | 86.62 ± 0.19 | 16.6 s / 21.5 s |
 
-- **B1-IR is within 1 point of dense on both datasets.** On CUB the gap is −0.18; on Cars it is −0.50, with an
-  interval of [−0.96, −0.05].
-- **B1-CFR recovers most of the lost accuracy in seconds instead of minutes.** It ends 0.8 points below B1-IR on
-  CUB and 1.6 below on Cars.
+- **B1-CFR recovers about 90 % of the baseline's accuracy gain with a fitting stage of seconds.** Over one-shot B1 it
+  gains 7.58 points on CUB and 14.12 on Cars, against 8.41 and 15.76 for B1-IR. Its fitting stage takes 14.4 s
+  instead of 42.7 min on CUB, and 19.9 s instead of 48.6 min on Cars.
+- **The baseline stays more accurate.** B1-IR ends within 1 point of dense on both datasets: −0.18 on CUB and −0.50
+  on Cars, with an interval of [−0.96, −0.05]. B1-CFR is 0.83 points below B1-IR on CUB and 1.64 below on Cars,
+  and both paired intervals are entirely below zero.
 - **The ablations show what matters for recovery.** Training the codes as well as the head matters far more than
   the choice of mask: after cached CH training, P1 is no better than B1.
 - **Interpretability:**
@@ -62,7 +66,7 @@ Test top-1 accuracy (%), mean ± SD over seeds 40–42. CUB uses the improved ba
     (0.384).
 
 The fitting time covers recovery only: cache creation and mask preparation are not included. All times are means 
-over seeds 42-42 and include the validation pass after each epoch. B1-IR's time is its per-epoch timer summed over 
+over seeds 40–42 and include the validation pass after each epoch. B1-IR's time is its per-epoch timer summed over 
 the 145 epochs.
 
 Result files:
@@ -132,7 +136,7 @@ Then choose **Run → Run All Cells**. The whole notebook takes 3–5 minutes.
 The settings are in the first code cell:
 - `SEED` (40, 41 or 42);
 - `DATASET` (`"cub200"` or `"cars196"`; restart the kernel after changing it);
-- `IR_EPOCHS`: 3 by default, 145 for the report's full B1-IR run (about 41 min);
+- `IR_EPOCHS`: 3 by default, 145 for the report's full B1-IR run (about 43 min);
 - the `RUN_*` flags, which turn each training step on or off.
 
 After the models are loaded, you can run inference on any image in a new cell:
@@ -171,7 +175,7 @@ bash scripts/demo.sh predict --image path/to/bird.jpg         # any image file
 
 ```bash
 bash scripts/demo.sh train-cfr        # B1 + cached H and B1-CFR, 145 epochs each on cached features: under a minute
-bash scripts/demo.sh train-ir         # B1-IR on augmented images, 145 epochs (about 41 min; Ctrl-C stops it)
+bash scripts/demo.sh train-ir         # B1-IR on augmented images, 145 epochs (about 43 min; Ctrl-C stops it)
 EPOCHS=3 bash scripts/demo.sh train-ir   # a short B1-IR run (a few minutes; 1 warm-up epoch)
 bash scripts/demo.sh prune            # rebuild the one-shot B1, P1 and random masks from the dense model
 ```
@@ -186,6 +190,7 @@ below, where each final model reads the test set once.
 
 ```bash
 python scripts/make_figures.py        # recovery paths and fitting-time figures, from the result files
+python scripts/make_curves.py         # training and accuracy curves (B1-IR, B1-CFR, B1 + cached H), from the result files
 python scripts/make_prototype_figures.py --save_dir ../runs_bb2/interpretability --seed 40   # prototype examples
 python scripts/make_prototype_figures.py --save_dir ../runs_bb2/interpretability --seed 40 --test_index 0 \
     --explain --backbone_ckpt "$BB" --runs_root ../runs_bb2 --cub_raw ../data/raw/CUB_200_2011   # one explanation
@@ -200,8 +205,8 @@ RTX 5070 Ti.
 |---|---|---|
 | 1. Backbone fine-tune | `bash scripts/run_backbone_finetune.sh` | < 1 h |
 | 2. Improved backbone (lr sweep, continued fine-tune) | `bash scripts/run_backbone_sweep.sh` | ~2–3 h |
-| 3. Dense ProtoQuant (3 seeds), feature cache, one-shot masks (B1, P1, Random), **B1-IR** | `bash scripts/run_new_backbone.sh` | ~8 h |
-| 4. **B1-CFR**, B1 + cached H, P1 + cached CH | `CACHED_RETRAIN=1 bash scripts/run_repair.sh` | ~10–30 min |
+| 3. Dense ProtoQuant (3 seeds), feature cache, one-shot masks (B1, P1, Random), **B1-IR** (recovery baseline) | `bash scripts/run_new_backbone.sh` | ~8 h |
+| 4. **B1-CFR** (proposed), B1 + cached H, P1 + cached CH | `CACHED_RETRAIN=1 bash scripts/run_repair.sh` | ~10–30 min |
 | 5. Interpretability: purity, N₉₀, code change | `bash scripts/run_interpretability.sh` | ~15–30 min |
 | 6. Stanford Cars, all of the above (3 seeds) | `SEEDS="40 41 42" RETRAIN_SEEDS="40 41 42" bash scripts/run_cars.sh` | ~7 h per seed |
 | 7. Cars interpretability | `PQ_DATASET=cars196 bash scripts/run_interpretability.sh` | ~15–30 min |
@@ -232,15 +237,15 @@ Their commands and results are in [`docs/research_log.md`](docs/research_log.md)
 | Keeping K edges per class; random mask | [`phase2_lib.py`](scripts/phase2_lib.py) `topk_per_class`, `random_per_class`, `build_masks` |
 | Building and evaluating the one-shot masks | [`phase2_masking.py`](scripts/phase2_masking.py) `main` |
 | Removing unused codes | [`proto_quantnet.py`](codebook_train/src/models/proto_quantnet.py) `prune_inactive_prototypes` |
-| **B1-IR**: retraining on images (MixUp/CutMix, mask reapplied after each step) | [`phase2_retrain.py`](scripts/phase2_retrain.py) `main` (training loop) |
-| **B1-CFR** and cached H: training on cached features | [`phase2_repair.py`](scripts/phase2_repair.py) `retrain_cached`, `cached_logits` |
+| **B1-IR** (recovery baseline): retraining on images (MixUp/CutMix, mask reapplied after each step) | [`phase2_retrain.py`](scripts/phase2_retrain.py) `main` (training loop) |
+| **B1-CFR** (proposed) and cached H: training on cached features | [`phase2_repair.py`](scripts/phase2_repair.py) `retrain_cached`, `cached_logits` |
 | Paired bootstrap and decision rule | [`phase2_summary.py`](scripts/phase2_summary.py) `bootstrap`, `verdict` |
 | N₉₀ and threshold-based explanation sizes | [`interpretability.py`](scripts/interpretability.py) `sizes` |
 | Part purity (checked against the authors' code) | [`interpretability.py`](scripts/interpretability.py) `top_patches`, `purity`, `check_authors` |
 | Top-patch retention and code cosine | [`interpretability.py`](scripts/interpretability.py) `main` (the dense-model comparison) |
 | Loading every trained model of a seed | [`interpretability.py`](scripts/interpretability.py) `collect_models` |
 | Single-image inference and explanation | [`predict.py`](scripts/predict.py) `explain` |
-| Report figures | [`make_figures.py`](scripts/make_figures.py), [`make_prototype_figures.py`](scripts/make_prototype_figures.py) |
+| Report figures | [`make_figures.py`](scripts/make_figures.py), [`make_curves.py`](scripts/make_curves.py), [`make_prototype_figures.py`](scripts/make_prototype_figures.py) |
 
 ## What we changed in the official code
 
