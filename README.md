@@ -47,7 +47,7 @@ Test top-1 accuracy (%), mean ± SD over seeds 40–42. CUB uses the improved ba
 | B1 + cached H | 80.46 ± 0.51 | 79.19 ± 0.60 | 8.9 s |
 | P1 + cached CH | 83.99 ± 0.27 | 86.62 ± 0.19 | 16.6 s |
 | **B1-CFR** | **84.64 ± 0.15** | **86.85 ± 0.25** | **14.4 s** |
-| **B1-IR** | **85.47 ± 0.42** | **88.49 ± 0.50** | ≈ 41 min (extrapolated) |
+| **B1-IR** | **85.47 ± 0.42** | **88.49 ± 0.50** | ≈ 42.7 min |
 
 - **B1-IR is within 1 point of dense on both datasets.** On CUB the gap is −0.18; on Cars it is −0.50, with an
   interval of [−0.96, −0.05].
@@ -61,8 +61,9 @@ Test top-1 accuracy (%), mean ± SD over seeds 40–42. CUB uses the improved ba
   - Average part purity is kept by B1-IR (0.413 on CUB test vs 0.345 for dense), and is slightly lower for B1-CFR
     (0.384).
 
-The fitting time covers recovery only: cache creation and mask preparation are not included. B1-IR's time is the
-mean epoch time of the 30-epoch B1 retraining runs × 145, because the 145-epoch runs were not timed.
+The fitting time covers recovery only: cache creation and mask preparation are not included. All times are means 
+over seeds 42-42 and include the validation pass after each epoch. B1-IR's time is its per-epoch timer summed over 
+the 145 epochs.
 
 Result files:
 - CUB: [`results/backbone2/phase2_results.md`](results/backbone2/phase2_results.md) and
