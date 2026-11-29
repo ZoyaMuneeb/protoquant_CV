@@ -101,9 +101,58 @@ below.
 
 ## Demo: inference and training on the trained models
 
-[`scripts/demo.sh`](scripts/demo.sh) runs every step on one seed (40) of the finished runs. Use `SEED=41` for another
-seed and `PQ_DATASET=cars196` for Stanford Cars. Training commands write into a new folder under `../demo/`, so the
-report's runs are never changed.
+The demo uses one seed (40) of the finished runs. You can run it in two ways: as a notebook
+([`demo.ipynb`](demo.ipynb)), or from the terminal ([`scripts/demo.sh`](scripts/demo.sh)). Both run the same code with
+the same settings. Everything they write goes into a new folder under `../demo/`, so the report's runs are never
+changed.
+
+### Demo notebook (recommended)
+
+[`demo.ipynb`](demo.ipynb) runs the whole demo from start to finish, with an explanation before every step. It is
+saved with the outputs of a complete run, so you can read the results on GitHub without running anything.
+
+| Section | What it does | Time (RTX 5070 Ti) |
+|---|---|---|
+| 0. Setup | Finds the data and the trained runs, and checks that every file it needs is there | – |
+| 1–3 | Imports the project code, shows this seed's numbers from the report and loads the five models | ~10 s |
+| 4. Inference | Predictions, N₉₀ and the top-3 codes per model, on test images, on any image file, and in an interactive explorer | about 20 ms per image after the first |
+| 5. Training | Runs B1-CFR and B1 + cached H, a short B1-IR run and the one-shot pruning, then compares the results with the report | ~2–3 min |
+| 6. Figures | Rebuilds the report's figures | ~1 min |
+
+To run it on the machine with the trained runs:
+
+```bash
+source ../.venv/bin/activate
+jupyter lab demo.ipynb        # or open it in VS Code and select ../.venv/bin/python as the kernel
+```
+
+Then choose **Run → Run All Cells**. The whole notebook takes 3–5 minutes.
+
+The settings are in the first code cell:
+- `SEED` (40, 41 or 42);
+- `DATASET` (`"cub200"` or `"cars196"`; restart the kernel after changing it);
+- `IR_EPOCHS`: 3 by default, 145 for the report's full B1-IR run (about 41 min);
+- the `RUN_*` flags, which turn each training step on or off.
+
+After the models are loaded, you can run inference on any image in a new cell:
+
+```python
+predict(index=12)                                        # test image 12 (0–5793), all five models
+predict(index=345, models=["Dense", "B1-IR", "B1-CFR"])   # only some of the models
+predict(image="path/to/bird.jpg")                        # any image file
+```
+
+Notes:
+- The upload button (4.4) and the interactive explorer (4.5) are widgets. They appear only while the notebook is
+  running; a saved copy shows a line of text in their place.
+- If the GPU machine is remote, start Jupyter there with `jupyter lab --no-browser --port 8888`. Then forward the port
+  with `ssh -L 8888:localhost:8888 user@host` and open the link it prints in your own browser.
+- Inference also runs on a CPU, more slowly. The training steps (Section 5) need a CUDA GPU.
+
+### Demo from the terminal
+
+[`scripts/demo.sh`](scripts/demo.sh) runs the same steps as commands. Use `SEED=41` for another seed and
+`PQ_DATASET=cars196` for Stanford Cars.
 
 **Inference.** For each model the demo prints:
 - the top-5 classes;
@@ -207,6 +256,7 @@ Their commands and results are in [`docs/research_log.md`](docs/research_log.md)
 ## Repository layout
 
 ```
+demo.ipynb        demo notebook: inference, live training and figures on the trained models
 codebook_train/   official ProtoQuant code (CUB loader patched for the strict protocol)
 scripts/          our run drivers, pruning and recovery, evaluation, interpretability, figures, demo
 docs/             phase0_protocol.md (frozen protocol, decision rules, change log), research_log.md (all experiments)
